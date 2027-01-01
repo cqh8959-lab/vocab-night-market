@@ -365,7 +365,7 @@ const small=()=>JSON.stringify({...S,card:undefined,note:undefined,tale:undefine
 const pack=(ts=['hs','ch'])=>{const o={ep:S.ep||0};for(const t of ts)o[t]=[];for(const k of Object.keys(S.p).filter(k=>o[k.slice(0,2)]&&k[2]===':').sort()){const v=S.p[k];o[k.slice(0,2)].push([k.slice(3),v.b,gap(day(0,E0),v.d).toString(36),v.w||0,v.t.toString(36),v.s?1:''].join(','))}for(const t of ts)o[t]=o[t].join(';');return o};
 const unpack=o=>{const p={};for(const t of['hs','ch','to'])for(const r of(o[t]||'').split(';')){if(!r)continue;const[w,b,d,x,m,s]=r.split(',');p[t+':'+w]={b:+b,d:day(parseInt(d,36),E0),w:+x,t:parseInt(m,36),...(s?{s:1}:{s:0})}}return{ep:o.ep||0,p}};
 async function push(){if(busy){again=true;return}busy=true;try{const t4=JSON.stringify(pack(['to']));if(ref4&&t4!==sent4){await ref4.set(JSON.parse(t4));sent4=t4}const a=small(),b=JSON.stringify(pack());if(ref&&a!==sent){await ref.set({json:a});sent=a}if(ref2&&b!==sent2){await ref2.set(JSON.parse(b));sent2=b}const c=extra();if(ref3&&c!==sent3){await ref3.set({json:c});sent3=c}sync='cloud'}catch{sync='fail'}busy=false;if(again){again=false;push()}}
-const cfg=o=>{Object.assign(S.cfg,o,{at:Date.now()});save()};
+const cfg=o=>{Object.assign(S.cfg,o,{at:Math.max(Date.now(),(S.cfg.at||0)+1)});save()};
 const D=()=>S.days[day()]??={};
 const bump=(f,n=1)=>{const d=D();d[f]=(d[f]||0)+n};
 
@@ -641,7 +641,7 @@ function pset(){const c=S.cfg,sw=(k,l,o=[[1,'開'],[0,'關']])=>`<div class="pro
 const V={rs:'read',tab:'home',street:S.cfg.goals.find(g=>g!=='me')||'tc',q:'',ft:'all',fs:'all',lim:60,wipe:0,lv:0,sh:'study',bk:'',ch:'',rd:'',rz:0,rw:[]};
 let G=null,R=null,rushT=0,Y=null;
 const goalChips=()=>[...TRACKS.map(t=>[t.id,t.name]),...(Object.values(S.mine).some(m=>!m.del)?[['me','我的單字']]:[])].map(([i,n])=>`<button data-a="goal" data-v="${i}" aria-pressed="${S.cfg.goals.includes(i)}">${n}</button>`).join('');
-const stepper=()=>`<div class="step"><label for="nper">每天背</label><button data-a="n" data-v="-1" aria-label="少一個">−</button><input id="nper" inputmode="numeric" value="${S.cfg.n}"><button data-a="n" data-v="1" aria-label="多一個">＋</button>個新字</div>`;
+const stepper=()=>`<div class="step"><label for="nper">每天背</label><button data-a="n" data-v="-1" aria-label="少一個">−</button><input id="nper" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" enterkeyhint="done" value="${S.cfg.n}"><button data-a="n" data-v="1" aria-label="多一個">＋</button>個新字</div>`;
 const curLv=t=>t.lvs?(t.lvs.some(l=>l[0]===V.lv)?V.lv:(t.units.find(u=>uDone(u)<u.ids.length&&u.lv>=(t.id==='to'?tLv():0))||t.units[0]).lv):0,shown5=t=>t.lvs?t.units.filter(u=>u.lv===curLv(t)):t.units;
 const lvBar=t=>{if(!t.lvs)return'';const c=curLv(t);return`<div class="lvs ${t.lvs.length>6?'n9':''}" role="group" aria-label="選擇級別">${t.lvs.map(([n,nm])=>{const us=t.units.filter(u=>u.lv===n),T=us.reduce((a,u)=>a+u.ids.length,0),d=us.reduce((a,u)=>a+uDone(u),0);return`<button data-a="lv" data-v="${n}" aria-pressed="${c===n}"><b>${n>99?`${n} 分`:`第 ${n} 級`}<em> ${nm}</em></b><small>${d} / ${T}</small></button>`}).join('')}</div>`};
 function plan(){const d=D(),left=goalIds().filter(i=>!seen(i)).length,nd=d.n||0,todo=Math.min(Math.max(0,S.cfg.n-nd),left),rv=Math.min(CAP,due().length);return{nd,todo,rv,left,min:Math.max(1,Math.ceil(todo*.6+rv*.15))}}
@@ -1113,6 +1113,12 @@ function rushV(){if(R.end)return`<div class="w end"><div class="crowd">${KIND.sl
 
 /* ---------- 操作 ---------- */
 function setN(n){n=Math.max(1,Math.min(50,Math.round(n)||10));cfg({n});draw()}
+// 打字改每天的字數：點進去先清空，邊打邊存；離開後才重畫，才不會吃掉下一個按鈕的點擊
+let nT=0;const nVal=t=>{const v=parseInt(t.value.replace(/[０-９]/g,c=>'０１２３４５６７８９'.indexOf(c)).replace(/\D/g,''),10);return v>0?v:0};
+document.addEventListener('focusin',e=>{const t=e.target;if(t.id!=='nper')return;clearTimeout(nT);t.dataset.old=S.cfg.n;t.placeholder=S.cfg.n;t.value=''});
+document.addEventListener('input',e=>{const t=e.target;if(t.id!=='nper')return;const v=nVal(t);if(v){cfg({n:Math.min(50,v)});document.querySelectorAll('[data-a=nset]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===S.cfg.n))}});
+document.addEventListener('focusout',e=>{const t=e.target;if(t.id!=='nper')return;const v=nVal(t),chg=+t.dataset.old!==S.cfg.n;t.value=S.cfg.n;if(v>50)toast('一天最多 50 個，先幫你設成 50 個');else if(chg)toast(`改好了，每天背 ${S.cfg.n} 個`);const tab=V.tab;clearTimeout(nT);nT=setTimeout(()=>{if(!G&&!R&&!Y&&V.tab===tab&&!dlg.open&&!document.activeElement?.matches('input,textarea'))draw()},500)});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='nper'){e.preventDefault();e.stopPropagation();e.target.blur()}},true);
 function unit(id){const u=UN.get(id),gd=GD.get(id),f=S.cfg.focus===id,left=u.ids.filter(i=>!seen(i)).length;dlg.innerHTML=`<h2>${u.name}</h2><p style="color:var(--dim)">學會 ${uDone(u)} / ${u.ids.length} 個字</p>${!gd?'':uDone(u)?`<div class="sell">${gpic(gd)}<div><small style="color:var(--dim)">這攤賣的是</small><b class="en">${esc(gd.en)}</b><span>${gd.zh}</span></div><button class="spk" data-a="goods" data-v="${id}" aria-label="念商品英文">${ICO.spk||''}</button></div>`:`<div class="sell"><div><b>還沒開張</b><span>學會這攤 1 個字，就會揭曉賣什麼。</span></div></div>`}${gd&&(uDone(u)||mkN(id))?howV(id):''}<div class="tools">${left?`<button class="btn" style="color:#fff;border:0" data-a="focus" data-v="${id}">${f?'取消優先':'新字先從這攤學'}</button>`:''}${uDone(u)>=4?`<button class="btn lite" style="border:0" data-a="drill" data-v="${id}">練習這攤</button>`:''}${!left&&!S.own['g:'+id]?`<button class="btn" style="color:#fff;border:0" data-a="gold" data-v="${id}">換金招牌（${GOLD} 金幣）</button>`:''}<button class="btn lite" style="border:0" data-a="uplay" data-v="${id}">連續播放</button><button class="btn lite" style="border:0" data-a="close">關閉</button></div><div class="list">${u.ids.map(i=>item(W.get(i))).join('')}</div>`;if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
 const pushL=i=>{const p=G.sp;if(G.pick!==null||p.includes(i))return;p.push(i);if(p.length===G.tiles.length){const w=W.get(G.q[G.i].w);answer(p.map(x=>G.tiles[x]).join('')===w.w.replace(/[ -]/g,'').toLowerCase())}else draw()};
 // 進度碼：壓縮後的文字。匯入時逐欄檢查，格式不對的資料一律丟掉
@@ -1174,7 +1180,7 @@ const A={
  bkgo(v){const b=bkOf(v),u=b.us.find(u=>uDone(u)<u.ids.length);if(b.t==='to')return A.tset(b.lv);cfg({goals:[b.t],focus:u.id,tonly:0});V.street=b.t;V.lv=b.lv||0;V.tab='home';draw();scrollTo(0,0);toast(`設定好了，每天的新字會從「${b.n}」出`)},
  tab(v){tstop();hushL();V.tab=v;V.bk=V.ch=V.rd='';V.q='';V.wipe=0;V.lim=60;draw();scrollTo(0,0)},street(v){for(const k in WKS)delete WKS[k];V.street=v;V.lv=0;draw();$('#row').scrollLeft=0},lv(v){V.lv=+v;draw();$('#row').scrollLeft=0},
  slide(v){const r=$('#row');r.scrollBy({left:v*r.clientWidth*.8,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})},
- n(v){setN(S.cfg.n+ +v)},nset(v){setN(+v)},
+ n(v){setN(S.cfg.n+ +v)},nset(v){setN(+v);toast(`改好了，每天背 ${S.cfg.n} 個`)},
  goal(v){let g=S.cfg.goals;g=g.includes(v)?g.filter(x=>x!==v):[...g,v];if(!g.length)return toast('至少要選一個範圍');cfg({goals:g});if(g.includes(v)&&v!=='me'){V.street=v;V.lv=0}draw()},
  open(){cfg({ok:1});A.start()},
  start(){useUmbrella();const p=plan();let n=fresh(p.todo),r=due().slice(0,CAP);if(!n.length&&!r.length)r=shuf(learned()).slice(0,10);if(!r.length&&!n.length)return toast('先選一個要準備的範圍');begin(n,r)},
@@ -1218,7 +1224,7 @@ const A={
  wipe(){if(!V.wipe){V.wipe=1;return draw()}const ep=Date.now();S=blank();S.ep=ep;addMine();V.wipe=0;V.tab='home';save();draw();scrollTo(0,0);toast('進度已清除')}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a](b.dataset.v,b);else if(e.target===dlg)dlg.close()});
-document.addEventListener('change',e=>{const t=e.target;if(t.id==='nper')setN(+t.value);else if(t.id==='mus')A.mus();else if(['sound','listen','read','lead','anim'].includes(t.id)){cfg({[t.id]:+t.checked});document.body.classList.toggle('still',!S.cfg.anim)}else if(t.id==='ename')cfg({name:t.value});else if(t.id==='exam')cfg({exam:t.value});else if(t.id==='fs'){V[t.id]=t.value;V.lim=60;$('#res').innerHTML=results()}});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='mus')A.mus();else if(['sound','listen','read','lead','anim'].includes(t.id)){cfg({[t.id]:+t.checked});document.body.classList.toggle('still',!S.cfg.anim)}else if(t.id==='ename')cfg({name:t.value});else if(t.id==='exam')cfg({exam:t.value});else if(t.id==='fs'){V[t.id]=t.value;V.lim=60;$('#res').innerHTML=results()}});
 document.addEventListener('input',e=>{if(e.target.id==='q'){V.q=e.target.value;V.lim=60;$('#res').innerHTML=V.q.trim()?results():shelfV()}});
 document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.target.matches('input,textarea,select'))return;const n=+e.key;
  if(R&&!R.end&&n>=1&&n<=4)return document.querySelectorAll('[data-a=rans]')[n-1]?.click();if(Y){if(e.key==='Enter'&&!e.target.closest('button')&&!dlg.open)$('#go')?.click();else if(n>=1&&n<=4&&!dlg.open)document.querySelectorAll('[data-a=gpick],[data-a=xpick]')[n-1]?.click();return}if(!G||G.over)return;const s=G.q[G.i];
